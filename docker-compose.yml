@@ -7,7 +7,7 @@
 ## ║    2. docker compose up -d                                         ║
 ## ║    3. docker compose logs -f                                       ║
 ## ║                                                                    ║
-## ║  Maintainer: eng-malek                                             ║
+## ║  Maintainer: malek-al-edresi                                             ║
 ## ║  Last Updated: 2026-05-22                                          ║
 ## ╚══════════════════════════════════════════════════════════════════════╝
 
@@ -87,7 +87,7 @@ services:
       com.oracle.project: "oracle-db-26ai"
       com.oracle.component: "database"
       com.oracle.edition: "free"
-      com.oracle.maintainer: "eng-malek"
+      com.oracle.maintainer: "malek-al-edresi"
 
     ## ── Networks ─────────────────────────────────────────────────────
     networks:
@@ -179,7 +179,7 @@ services:
     labels:
       com.oracle.project: "oracle-db-26ai"
       com.oracle.component: "ords"
-      com.oracle.maintainer: "eng-malek"
+      com.oracle.maintainer: "malek-al-edresi"
 
     ## ── Networks ─────────────────────────────────────────────────────
     networks:

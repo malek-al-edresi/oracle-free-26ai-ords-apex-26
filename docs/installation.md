@@ -83,7 +83,7 @@ The `install.sh` script handles the entire setup process:
 
 ```bash
 # Clone the repository
-git clone https://github.com/eng-malek/oracle-free-26ai-ords-apex-26.git
+git clone https://github.com/malek-al-edresi/oracle-free-26ai-ords-apex-26.git
 cd oracle-free-26ai-ords-apex-26
 
 # Make scripts executable
@@ -112,7 +112,7 @@ The installer will:
 ### Step 1: Clone and Configure
 
 ```bash
-git clone https://github.com/eng-malek/oracle-free-26ai-ords-apex-26.git
+git clone https://github.com/malek-al-edresi/oracle-free-26ai-ords-apex-26.git
 cd oracle-free-26ai-ords-apex-26
 
 # Create your environment file

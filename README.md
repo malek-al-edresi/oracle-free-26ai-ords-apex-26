@@ -78,7 +78,7 @@ docker login container-registry.oracle.com
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/eng-malek/oracle-free-26ai-ords-apex-26.git
+git clone https://github.com/malek-al-edresi/oracle-free-26ai-ords-apex-26.git
 cd oracle-free-26ai-ords-apex-26
 
 # 2. Run the installer (handles everything)
@@ -265,4 +265,4 @@ This project is licensed under the MIT License — see [LICENSE](LICENSE) for de
 
 ---
 
-**Maintainer:** [@eng-malek](https://github.com/eng-malek)
+**Maintainer:** [@malek-al-edresi](https://github.com/malek-al-edresi)

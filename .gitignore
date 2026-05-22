@@ -1,0 +1,47 @@
+# ─── Secrets ──────────────────────────────────────────────────────
+.env
+
+# ─── Docker persistent data (managed by named volumes) ───────────
+oracle_oradata/
+
+# ─── ORDS runtime artifacts ──────────────────────────────────────
+ords_config/
+ords_secrets/conn_string.txt
+ords_logs/
+
+# ─── SSL certificates (user-provided, never committed) ──────────
+ssl/*.pem
+ssl/*.key
+ssl/*.crt
+ssl/*.p12
+ssl/*.jks
+
+# ─── APEX installer archives (large binaries) ───────────────────
+apex_installer/*.zip
+apex_installer/META-INF/
+apex_installer/apex/
+
+# ─── APEX static images (extracted from installer) ───────────────
+apex_images/
+
+# ─── Oracle installer zips ───────────────────────────────────────
+*.zip
+
+# ─── Log files ───────────────────────────────────────────────────
+*.log
+logs/
+
+# ─── OS / IDE artifacts ──────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.iml
+
+# ─── Temporary / scratch files ───────────────────────────────────
+tmp/
+*.tmp
+*.bak

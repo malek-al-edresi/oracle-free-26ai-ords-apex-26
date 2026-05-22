@@ -1,0 +1,223 @@
+## ╔══════════════════════════════════════════════════════════════════════╗
+## ║  Oracle Database Free 26ai + ORDS / APEX                           ║
+## ║  Production-Grade Docker Compose Configuration                     ║
+## ║                                                                    ║
+## ║  Usage:                                                            ║
+## ║    1. cp .env.example .env  (then edit passwords)                  ║
+## ║    2. docker compose up -d                                         ║
+## ║    3. docker compose logs -f                                       ║
+## ║                                                                    ║
+## ║  Maintainer: eng-malek                                             ║
+## ║  Last Updated: 2026-05-22                                          ║
+## ╚══════════════════════════════════════════════════════════════════════╝
+
+## ─── Project ────────────────────────────────────────────────────────────
+name: oracle-db-26ai
+
+
+services:
+
+  ## ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ##  Oracle Database Free 26ai
+  ## ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  oracle-db:
+    image: container-registry.oracle.com/database/free:latest
+    container_name: oracle-db-26ai
+    hostname: oracle-db
+    platform: linux/amd64
+    restart: unless-stopped
+
+    ## ── Shared Memory ───────────────────────────────────────────────
+    ## Oracle SGA/PGA requires adequate shared memory.
+    ## Docker default is 64MB which is critically insufficient.
+    shm_size: ${ORACLE_SHM_SIZE:-2g}
+
+    ## ── Graceful Shutdown ────────────────────────────────────────────
+    ## Oracle needs time to checkpoint and flush redo logs on SIGTERM.
+    stop_grace_period: 2m
+
+    ## ── Port Mapping ─────────────────────────────────────────────────
+    ports:
+      - "${ORACLE_PORT:-1521}:1521"
+
+    ## ── Environment ──────────────────────────────────────────────────
+    environment:
+      ORACLE_PDB: ${ORACLE_PDB:-FREEPDB1}
+      ORACLE_PWD: ${ORACLE_PWD}
+      ORACLE_CHARACTERSET: ${ORACLE_CHARACTERSET:-AL32UTF8}
+
+    ## ── Volumes ──────────────────────────────────────────────────────
+    ## Named volume for database files (portable, Docker-managed).
+    ## Bind mounts only for initialization scripts and APEX installer.
+    volumes:
+      - oracle_data:/opt/oracle/oradata
+      - ./oracle_startup:/opt/oracle/scripts/startup:ro
+      - ./oracle_setup:/opt/oracle/scripts/setup:ro
+      - ./apex_installer:/opt/oracle/apex:ro
+
+    ## ── Health Check ─────────────────────────────────────────────────
+    ## Uses the built-in Oracle healthcheck script.
+    ## start_period gives the DB time to create/open on first run.
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 10m
+
+    ## ── Logging ──────────────────────────────────────────────────────
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+    ## ── Resource Limits ──────────────────────────────────────────────
+    ## Oracle Free is capped at 2 CPU threads / 2GB RAM internally,
+    ## but the container OS overhead needs headroom above that.
+    deploy:
+      resources:
+        limits:
+          memory: ${ORACLE_MEM_LIMIT:-4g}
+        reservations:
+          memory: ${ORACLE_MEM_RESERVATION:-2g}
+
+    ## ── Labels ───────────────────────────────────────────────────────
+    labels:
+      com.oracle.project: "oracle-db-26ai"
+      com.oracle.component: "database"
+      com.oracle.edition: "free"
+      com.oracle.maintainer: "eng-malek"
+
+    ## ── Networks ─────────────────────────────────────────────────────
+    networks:
+      - oracle_internal
+      - oracle_shared
+
+
+  ## ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ##  Oracle REST Data Services (ORDS) + APEX
+  ## ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ords:
+    image: container-registry.oracle.com/database/ords:latest
+    container_name: ords-26
+    platform: linux/amd64
+    restart: unless-stopped
+
+    ## ── Dependency ───────────────────────────────────────────────────
+    ## ORDS must not start until Oracle DB is healthy and accepting
+    ## connections, otherwise pool initialization will fail.
+    depends_on:
+      oracle-db:
+        condition: service_healthy
+
+    ## ── Graceful Shutdown ────────────────────────────────────────────
+    stop_grace_period: 30s
+
+    ## ── Port Mapping ─────────────────────────────────────────────────
+    ## 8080 = HTTP (primary)
+    ## 8443 = HTTPS (requires valid certs in ./ssl)
+    ports:
+      - "${ORDS_HTTP_PORT:-8181}:8080"
+      - "${ORDS_HTTPS_PORT:-8443}:8443"
+
+    ## ── Environment ──────────────────────────────────────────────────
+    ## Note: ORDS_HTTP_PORT / ORDS_HTTPS_PORT are NOT native image
+    ## variables — port is controlled via the command override below.
+    environment:
+      DBHOST: oracle-db
+      DBPORT: 1521
+      DBSERVICENAME: ${ORACLE_PDB:-FREEPDB1}
+      ORACLE_PWD: ${ORACLE_PWD}
+      ORDS_PWD: ${ORDS_PWD}
+      ## _JAVA_OPTIONS is universally respected by the JVM, unlike JAVA_OPTS.
+      _JAVA_OPTIONS: >-
+        -Xms${ORDS_JVM_XMS:-512m}
+        -Xmx${ORDS_JVM_XMX:-1g}
+
+    ## ── Volumes ──────────────────────────────────────────────────────
+    ## Named volumes for ORDS config and logs (Docker-managed).
+    ## Bind mounts for secrets, APEX assets, and SSL certs.
+    volumes:
+      - ords_config:/etc/ords/config
+      - ./ords_secrets:/opt/oracle/variables:ro
+      - ./apex_installer:/opt/oracle/apex:ro
+      # - ./apex_images:/opt/oracle/apex/images:ro
+      - ords_logs:/tmp/ords
+      - ./ssl:/opt/oracle/ssl:ro
+
+    ## ── Health Check ─────────────────────────────────────────────────
+    ## Validates ORDS is actually serving requests, not just listening.
+    ## start_period accounts for ORDS pool initialization time.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/ords/"]
+      interval: 30s
+      timeout: 10s
+      retries: 30
+      start_period: 3m
+
+    ## ── Command ──────────────────────────────────────────────────────
+    ## Runs ORDS in standalone mode (embedded Jetty — production certified).
+    command: ["serve", "--port", "8080"]
+
+    ## ── Logging ──────────────────────────────────────────────────────
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+    ## ── Resource Limits ──────────────────────────────────────────────
+    deploy:
+      resources:
+        limits:
+          memory: ${ORDS_MEM_LIMIT:-2g}
+        reservations:
+          memory: ${ORDS_MEM_RESERVATION:-512m}
+
+    ## ── Labels ───────────────────────────────────────────────────────
+    labels:
+      com.oracle.project: "oracle-db-26ai"
+      com.oracle.component: "ords"
+      com.oracle.maintainer: "eng-malek"
+
+    ## ── Networks ─────────────────────────────────────────────────────
+    networks:
+      - oracle_internal
+      - oracle_shared
+
+
+## ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+##  Named Volumes — Docker-managed persistent storage
+## ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+volumes:
+  ## Oracle tablespace files, redo logs, control files
+  oracle_data:
+    driver: local
+    name: oracle-db-26ai_data
+
+  ## ORDS configuration (pool settings, metadata)
+  ords_config:
+    driver: local
+    name: oracle-db-26ai_ords-config
+
+  ## ORDS application logs
+  ords_logs:
+    driver: local
+    name: oracle-db-26ai_ords-logs
+
+
+## ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+##  Networks
+## ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+networks:
+  ## Internal bridge — isolates DB ↔ ORDS traffic from the host
+  oracle_internal:
+    driver: bridge
+
+  ## Shared network for cross-project access (e.g., JasperReports).
+  ## ⚠  PREREQUISITE: This network must already exist. Create it with:
+  ##    docker network create oracle-db_oracle_network
+  oracle_shared:
+    external: true
+    name: oracle-db_oracle_network

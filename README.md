@@ -9,6 +9,10 @@ Production-grade Docker Compose stack for **Oracle Database Free 26ai** with **O
 
 One command to start. Zero manual configuration.
 
+<p align="center">
+  <img src="screenshot/apex_running.png" alt="Oracle APEX Login — Running on localhost:8181" width="900"/>
+</p>
+
 ---
 
 ## Features
